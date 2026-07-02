@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CRMC Bridge — Cross-Chain Transfer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+  <script src="https://cdn.ethers.io/lib/ethers-5.7.2.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- ── 캔버스 배경 (파티클 & 라인) ── -->
+  <canvas id="bgCanvas"></canvas>
+
+  <!-- ── 히어로 배경 이미지 ── -->
+  <div class="hero-bg">
+    <img src="assets/hero-bg.jpg" alt="" class="hero-bg-img"/>
+    <div class="hero-bg-overlay"></div>
+  </div>
+
+  <!-- ── 네비게이션 ── -->
+  <nav class="navbar" id="navbar">
+    <div class="nav-inner">
+      <div class="nav-logo">
+        <div class="logo-hex">
+          <svg viewBox="0 0 40 46" fill="none">
+            <path d="M20 1L38 11V34L20 44L2 34V11L20 1Z"
+                  stroke="url(#logoGrad)" stroke-width="1.5" fill="none"/>
+            <path d="M20 10L30 16V28L20 34L10 28V16L20 10Z"
+                  fill="url(#logoGrad)" opacity="0.6"/>
+            <defs>
+              <linearGradient id="logoGrad" x1="2" y1="1" x2="38" y2="44">
+                <stop offset="0%" stop-color="#7c3aed"/>
+                <stop offset="100%" stop-color="#f0b90b"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="logo-text-wrap">
+          <span class="logo-main">CRMC</span>
+          <span class="logo-sub">BRIDGE</span>
+        </div>
+      </div>
+
+      <div class="nav-links">
+        <a href="#bridge" class="nav-link active">Bridge</a>
+        <a href="#stats"  class="nav-link">Stats</a>
+        <a href="#faq"    class="nav-link">FAQ</a>
+      </div>
+
+      <div class="nav-right">
+        <div class="live-badge" id="liveBadge">
+          <span class="live-dot"></span>
+          <span class="live-text">Live</span>
+        </div>
+        <button class="btn-connect" id="btnConnect">
+          <span class="btn-connect-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="5" width="20" height="14" rx="2"/>
+              <path d="M16 12h2"/>
+            </svg>
+          </span>
+          <span id="walletLabel">Connect Wallet</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── 히어로 섹션 ── -->
+  <section class="hero" id="bridge">
+    <div class="hero-content">
+      <div class="hero-badge">
+        <span class="badge-dot"></span>
+        Cross-Chain Bridge
+      </div>
+      <h1 class="hero-title">
+        Transfer <span class="gradient-text">CRMC</span><br/>
+        Across Chains
+      </h1>
+      <p class="hero-desc">
+        Seamlessly bridge your CRMC tokens between<br/>
+        Polygon and BNB Chain with maximum security.
+      </p>
+
+      <!-- 체인 오브 비주얼 -->
+      <div class="chain-visual">
+        <div class="chain-orb polygon-orb">
+          <img src="assets/bridge-orb-polygon.png" alt="Polygon" class="orb-img"/>
+          <div class="orb-ring ring-1"></div>
+          <div class="orb-ring ring-2"></div>
+          <div class="orb-label">Polygon</div>
+        </div>
+
+        <div class="chain-bridge-visual">
+          <img src="assets/bridge-tunnel.png" alt="Bridge" class="tunnel-img"/>
+          <div class="bridge-particles" id="bridgeParticles"></div>
+          <div class="bridge-arrow">
+            <div class="arrow-line"></div>
+            <div class="arrow-pulse"></div>
+          </div>
+        </div>
+
+        <div class="chain-orb bnb-orb">
+          <img src="assets/bridge-orb-bnb.png" alt="BNB Chain" class="orb-img"/>
+          <div class="orb-ring ring-1"></div>
+          <div class="orb-ring ring-2"></div>
+          <div class="orb-label">BNB Chain</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 메인 브릿지 인터페이스 ── -->
+  <section class="bridge-section">
+    <div class="bridge-container">
+
+      <!-- 브릿지 카드 -->
+      <div class="bridge-card" id="bridgeCard">
+        <div class="card-bg-texture">
+          <img src="assets/card-glow-bg.png" alt="" class="card-texture-img"/>
+        </div>
+        <div class="card-glow-border"></div>
+
+        <!-- 카드 헤더 -->
+        <div class="bridge-card-header">
+          <div class="card-title-row">
+            <h2 class="card-title">Bridge</h2>
+            <div class="card-badges">
+              <div class="badge-fee">Fee 0.3%</div>
+              <button class="btn-settings" id="btnSettings" title="설정">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="liquidity-bar">
+            <div class="liq-item">
+              <div class="liq-dot polygon"></div>
+              <span class="liq-label">Polygon</span>
+              <span class="liq-val" id="liqPolygon">Loading...</span>
+            </div>
+            <div class="liq-divider"></div>
+            <div class="liq-item">
+              <div class="liq-dot bnb"></div>
+              <span class="liq-label">BNB Chain</span>
+              <span class="liq-val" id="liqBNB">Loading...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- From 섹션 -->
+        <div class="token-section from-section">
+          <div class="section-label">
+            <span>From</span>
+            <div class="balance-row">
+              <span class="balance-label">Balance:</span>
+              <span class="balance-val" id="fromBalance">—</span>
+              <span class="balance-token">CRMC</span>
+              <button class="btn-half" id="btnHalf">HALF</button>
+              <button class="btn-max"  id="btnMax">MAX</button>
+            </div>
+          </div>
+          <div class="token-input-card">
+            <div class="network-selector" id="fromNetSelector">
+              <div class="net-logo-wrap">
+                <img id="fromNetLogo" src="assets/bridge-orb-polygon.png" class="net-logo" alt="from"/>
+                <div class="net-logo-glow" id="fromNetGlow"></div>
+              </div>
+              <div class="net-info">
+                <span class="net-name"  id="fromNetName">Polygon</span>
+                <span class="net-label">Network</span>
+              </div>
+              <svg class="net-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </div>
+            <div class="amount-col">
+              <input
+                type="number"
+                id="amountInput"
+                class="amount-input"
+                placeholder="0.00000000"
+                step="0.00000001"
+              />
+              <div class="amount-usd" id="amountUSD">≈ $0.00</div>
+            </div>
+          </div>
+          <div class="wallet-addr-row">
+            <span class="addr-label">Wallet</span>
+            <span class="addr-val" id="fromAddress">Not connected</span>
+          </div>
+        </div>
+
+        <!-- 스위치 버튼 -->
+        <div class="switch-row">
+          <div class="switch-line"></div>
+          <button class="btn-switch" id="btnSwitch">
+            <div class="switch-inner">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/>
+              </svg>
+            </div>
+          </button>
+          <div class="switch-line"></div>
+        </div>
+
+        <!-- To 섹션 -->
+        <div class="token-section to-section">
+          <div class="section-label">
+            <span>To</span>
+            <div class="receive-hint">
+              <span class="receive-label">You receive</span>
+            </div>
+          </div>
+          <div class="token-input-card to-card">
+            <div class="network-selector" id="toNetSelector">
+              <div class="net-logo-wrap">
+                <img id="toNetLogo" src="assets/bridge-orb-bnb.png" class="net-logo" alt="to"/>
+                <div class="net-logo-glow" id="toNetGlow" style="background:rgba(240,185,11,0.4)"></div>
+              </div>
+              <div class="net-info">
+                <span class="net-name"  id="toNetName">BNB Chain</span>
+                <span class="net-label">Network</span>
+              </div>
+            </div>
+            <div class="amount-col">
+              <div class="receive-amount" id="receiveAmount">0.00000000</div>
+              <div class="receive-label-sub">CRMC</div>
+            </div>
+          </div>
+
+          <!-- 받는 주소 입력 -->
+          <div class="to-addr-section">
+            <label class="addr-input-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+              Recipient Address
+            </label>
+            <div class="addr-input-wrap">
+              <input
+                type="text"
+                id="toAddress"
+                class="addr-input-field"
+                placeholder="0x... recipient wallet address"
+              />
+              <button class="btn-paste" onclick="pasteAddress()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2"/>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+              </button>
+              <button class="btn-use-own" onclick="useOwnAddress()">Mine</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 수수료 상세 -->
+        <div class="fee-detail" id="feeDetail">
+          <div class="fee-toggle" onclick="toggleFeeDetail()">
+            <span>Transaction Details</span>
+            <svg class="fee-chevron" id="feeChevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </div>
+          <div class="fee-body" id="feeBody">
+            <div class="fee-row">
+              <span class="fee-key">Bridge Fee (0.3%)</span>
+              <span class="fee-val" id="feeVal">—</span>
+            </div>
+            <div class="fee-row">
+              <span class="fee-key">Estimated Time</span>
+              <span class="fee-val">3 ~ 10 min</span>
+            </div>
+            <div class="fee-row">
+              <span class="fee-key">Route</span>
+              <span class="fee-val route-val">
+                <span id="routeFrom">Polygon</span>
+                <svg viewBox="0 0 20 10" fill="none">
+                  <path d="M0 5h18M14 1l4 4-4 4" stroke="currentColor" stroke-width="1.5"/>
+                </svg>
+                <span id="routeTo">BNB Chain</span>
+              </span>
+            </div>
+            <div class="fee-row total-row">
+              <span class="fee-key">You Receive</span>
+              <span class="fee-val receive-total" id="receiveTotal">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 진행 단계 -->
+        <div class="progress-area" id="progressArea" style="display:none;">
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="step-list">
+            <div class="step-item" id="pStep1">
+              <div class="step-icon-wrap">
+                <div class="step-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  </svg>
+                </div>
+                <div class="step-connector"></div>
+              </div>
+              <div class="step-body">
+                <div class="step-title">Deposit</div>
+                <div class="step-desc" id="pStep1Desc">Send CRMC to operator wallet</div>
+              </div>
+              <div class="step-badge" id="pStep1Badge">Waiting</div>
+            </div>
+            <div class="step-item" id="pStep2">
+              <div class="step-icon-wrap">
+                <div class="step-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="9 11 12 14 22 4"/>
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+                  </svg>
+                </div>
+                <div class="step-connector"></div>
+              </div>
+              <div class="step-body">
+                <div class="step-title">Confirmation</div>
+                <div class="step-desc">Verifying on blockchain</div>
+              </div>
+              <div class="step-badge" id="pStep2Badge">Pending</div>
+            </div>
+            <div class="step-item" id="pStep3">
+              <div class="step-icon-wrap">
+                <div class="step-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="22" y1="2" x2="11" y2="13"/>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                  </svg>
+                </div>
+                <div class="step-connector"></div>
+              </div>
+              <div class="step-body">
+                <div class="step-title">Release</div>
+                <div class="step-desc">Sending CRMC to destination</div>
+              </div>
+              <div class="step-badge" id="pStep3Badge">Pending</div>
+            </div>
+            <div class="step-item" id="pStep4">
+              <div class="step-icon-wrap">
+                <div class="step-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                    <polyline points="22 4 12 14.01 9 11.01"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="step-body">
+                <div class="step-title">Complete</div>
+                <div class="step-desc">Transfer finished</div>
+              </div>
+              <div class="step-badge" id="pStep4Badge">Pending</div>
+            </div>
+          </div>
+
+          <!-- TX 해시 입력 -->
+          <div class="tx-submit-area" id="txSubmitArea">
+            <div class="tx-submit-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/>
+                <line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              Submitted your TX? Enter the hash below.
+            </div>
+            <div class="tx-input-row">
+              <input type="text" id="txHashInput" class="tx-hash-input" placeholder="0x transaction hash..."/>
+              <button class="btn-submit-tx" id="btnSubmitTx">Submit</button>
+            </div>
+            <div class="deposit-addr-box" id="depositAddrBox">
+              <span class="deposit-label">Send to:</span>
+              <span class="deposit-addr" id="depositAddr">—</span>
+              <button class="btn-copy-addr" onclick="copyDepositAddr()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2"/>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 완료 화면 -->
+        <div class="complete-area" id="completeArea" style="display:none;">
+          <div class="complete-animation">
+            <div class="complete-ring ring-a"></div>
+            <div class="complete-ring ring-b"></div>
+            <div class="complete-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+              </svg>
+            </div>
+          </div>
+          <h3 class="complete-title">Transfer Complete!</h3>
+          <p class="complete-desc" id="completeDesc">Your CRMC has arrived.</p>
+          <div class="complete-tx-row">
+            <a class="btn-view-tx" id="viewTxBtn" href="#" target="_blank">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                <polyline points="15 3 21 3 21 9"/>
+                <line x1="10" y1="14" x2="21" y2="3"/>
+              </svg>
+              View on Explorer
+            </a>
+            <button class="btn-new-bridge" onclick="resetBridge()">New Transfer</button>
+          </div>
+        </div>
+
+        <!-- 메인 액션 버튼 -->
+        <div id="mainActionArea">
+          <button class="btn-bridge-main" id="btnBridge" disabled>
+            <span class="btn-bridge-bg"></span>
+            <span class="btn-bridge-content">
+              <span class="btn-bridge-icon">🔗</span>
+              <span id="btnBridgeLabel">Connect Wallet</span>
+            </span>
+          </button>
+        </div>
+
+      </div><!-- /bridge-card -->
+
+      <!-- 사이드 정보 패널 -->
+      <div class="side-panel">
+        <!-- 보안 기능 카드 -->
+        <div class="side-card features-card">
+          <h3 class="side-card-title">Why CRMC Bridge?</h3>
+          <div class="feature-list">
+            <div class="feature-item">
+              <div class="feature-icon security">
+                <img src="assets/icon-security.png" alt="Security"/>
+              </div>
+              <div class="feature-body">
+                <div class="feature-title">Secure & Verified</div>
+                <div class="feature-desc">Multi-signature operator wallet with block confirmation validation.</div>
+              </div>
+            </div>
+            <div class="feature-item">
+              <div class="feature-icon speed">
+                <img src="assets/icon-speed.png" alt="Speed"/>
+              </div>
+              <div class="feature-body">
+                <div class="feature-title">Fast Transfer</div>
+                <div class="feature-desc">Average 3-10 minute completion with automatic processing.</div>
+              </div>
+            </div>
+            <div class="feature-item">
+              <div class="feature-icon chain">
+                <img src="assets/icon-chain.png" alt="Chain"/>
+              </div>
+              <div class="feature-body">
+                <div class="feature-title">Native CRMC</div>
+                <div class="feature-desc">Original CRMC token on both chains — no wrapped tokens.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 통계 카드 -->
+        <div class="side-card stats-card" id="stats">
+          <h3 class="side-card-title">Bridge Stats</h3>
+          <div class="stat-grid">
+            <div class="stat-item">
+              <div class="stat-val" id="statTvl">—</div>
+              <div class="stat-key">Total Liquidity</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-val">0.3%</div>
+              <div class="stat-key">Bridge Fee</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-val">~5 min</div>
+              <div class="stat-key">Avg. Time</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-val">2</div>
+              <div class="stat-key">Networks</div>
+            </div>
+          </div>
+          <!-- 운영자 잔액 바 -->
+          <div class="vault-bars">
+            <div class="vault-bar-item">
+              <div class="vault-bar-header">
+                <div class="vault-net">
+                  <div class="vault-dot polygon"></div>
+                  <span>Polygon Vault</span>
+                </div>
+                <span class="vault-pct" id="polyPct">—</span>
+              </div>
+              <div class="vault-track">
+                <div class="vault-fill polygon-fill" id="polyBar" style="width:0%"></div>
+              </div>
+            </div>
+            <div class="vault-bar-item">
+              <div class="vault-bar-header">
+                <div class="vault-net">
+                  <div class="vault-dot bnb"></div>
+                  <span>BNB Vault</span>
+                </div>
+                <span class="vault-pct" id="bnbPct">—</span>
+              </div>
+              <div class="vault-track">
+                <div class="vault-fill bnb-fill" id="bnbBar" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 공지 카드 -->
+        <div class="side-card notice-card">
+          <div class="notice-icon">⚠️</div>
+          <div class="notice-body">
+            <div class="notice-title">Important Notice</div>
+            <ul class="notice-list">
+              <li>Minimum transfer: <strong>1 CRMC</strong></li>
+              <li>Maximum transfer: <strong>1,000,000 CRMC</strong></li>
+              <li>Always verify recipient address</li>
+              <li>Transfers are irreversible</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /bridge-container -->
+  </section>
+
+  <!-- ── FAQ 섹션 ── -->
+  <section class="faq-section" id="faq">
+    <div class="faq-inner">
+      <h2 class="section-title">Frequently Asked Questions</h2>
+      <div class="faq-list">
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            How long does bridging take?
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="faq-a">
+            Typically 3–10 minutes depending on network congestion. Polygon requires 20 block confirmations and BNB Chain requires 15 confirmations before processing.
+          </div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            What is the bridge fee?
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="faq-a">
+            A 0.3% fee is applied to all bridge transactions. This covers operational costs and network gas fees for the operator wallet.
+          </div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            Is it safe to use this bridge?
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="faq-a">
+            The bridge uses multi-block confirmation validation to prevent chain reorganization attacks. The operator wallet is protected with multi-signature security. Always verify the contract addresses before transacting.
+          </div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            What if my transaction is stuck?
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="faq-a">
+            If your bridge request expires (30 minute window), your original transaction on the source chain is not automatically reversed. Please contact support with your TX hash for manual resolution.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 푸터 ── -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-logo">
+        <div class="logo-hex small">⬡</div>
+        <span>CRMC Bridge</span>
+      </div>
+      <div class="footer-links">
+        <a href="#">Terms</a>
+        <a href="#">Privacy</a>
+        <a href="#">Support</a>
+        <a href="#">Contract</a>
+      </div>
+      <div class="footer-copy">© 2026 CHREMACOIN. All rights reserved.</div>
+    </div>
+  </footer>
+
+  <!-- 토스트 -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
